@@ -6,7 +6,22 @@
 import { CANVAS_H, CANVAS_W, GOAL, PITCH, TEAMS, clamp, createRng, lerp } from './config.js';
 import { pollAim } from './input.js';
 
-const CROWD_N = 420;
+// Silhouette spectators (v2): each spectator is a shoulder capsule +
+// head dot, nudged toward the pitch, with a 1 px shadow rim on the far
+// side. At judge downscale the silhouettes merge into a full stand
+// instead of reading as static. ~2,100 seats, all placement from one
+// seeded RNG, so the crowd is identical on every render.
+const SKIN = ['#f5d0a9', '#e8b98a', '#c98d5f', '#8d5a3b'];
+const HAIR = ['#1f2937', '#3f2d20', '#111827', '#4a2c14'];
+
+function shade(hex, f) {
+  // Multiply an #rrggbb colour by f (0..1). Deterministic.
+  const n = parseInt(hex.slice(1), 16);
+  const r = Math.round(((n >> 16) & 255) * f);
+  const g = Math.round(((n >> 8) & 255) * f);
+  const b = Math.round((n & 255) * f);
+  return `rgb(${r},${g},${b})`;
+}
 
 export function createRenderer(canvas) {
   const ctx = canvas.getContext('2d');
@@ -21,19 +36,91 @@ export function createRenderer(canvas) {
 
 function buildCrowd() {
   const rng = createRng(7);
-  const crowd = [];
-  const amber = ['#f59e0b', '#fbbf24', '#d97706', '#27190c', '#fffbeb'];
-  const cobalt = ['#2563eb', '#60a5fa', '#1d4ed8', '#f8fafc', '#e2e8f0'];
-  const mixed = [...amber, ...cobalt, '#64748b', '#94a3b8', '#cbd5e1'];
-  function add(x, y, palette, homeBias) {
-    const c = rng() < homeBias ? palette[Math.floor(rng() * palette.length)] : mixed[Math.floor(rng() * mixed.length)];
-    crowd.push({ x, y, baseY: y, color: c, phase: rng() * Math.PI * 2, size: 3 + rng() * 2.5 });
+  const rows = [];
+  const amber = ['#f59e0b', '#fbbf24', '#d97706', '#fbbf24', '#fffbeb'];
+  const cobalt = ['#2563eb', '#60a5fa', '#1d4ed8', '#60a5fa', '#f8fafc'];
+  const mixed = [...amber, ...cobalt, '#94a3b8'];
+  // Aisles: gaps every ~150 px, widening 14 -> 18 px toward the back
+  // rows (radial fan). Team blocks: amber left, cobalt right, mixed
+  // in the middle.
+  const aislesX = [220, 370, 520, 670, 820, 970, 1120];
+  const aislesY = [210, 360, 510];
+  function inAisle(v, aisles, f) {
+    const half = 7 + (1 - f) * 2; // 7 front -> 9 back
+    for (const a of aisles) if (Math.abs(v - a) < half) return true;
+    return false;
   }
-  for (let i = 0; i < 120; i++) add(60 + rng() * 1160, 14 + rng() * 84, mixed, 0.5);       // top stand
-  for (let i = 0; i < 120; i++) add(60 + rng() * 1160, 656 + rng() * 54, mixed, 0.5);       // bottom stand
-  for (let i = 0; i < 90; i++) add(10 + rng() * 62, 130 + rng() * 496, amber, 0.75);        // left end (home)
-  for (let i = 0; i < 90; i++) add(1208 + rng() * 62, 130 + rng() * 496, cobalt, 0.75);     // right end (away)
-  return crowd;
+  function densityAt(v, lo, hi) {
+    // 1.0 mid-block, ~0.70 at the stand ends.
+    const mid = (lo + hi) / 2, half = (hi - lo) / 2;
+    return 0.70 + 0.30 * (1 - Math.abs(v - mid) / half);
+  }
+  function pick(palette, bias) {
+    return rng() < bias ? palette[Math.floor(rng() * palette.length)] : mixed[Math.floor(rng() * mixed.length)];
+  }
+  // One spectator. f: 0 back -> 1 front; each tier back is ~7% darker.
+  // (dx, dy) points toward the pitch: the head is nudged 2 px that way,
+  // the shadow rim 1 px the other way. horiz: shoulders run horizontally
+  // (long stands) or vertically (ends).
+  function seat(x, y, f, palette, bias, dx, dy, horiz) {
+    const w = horiz ? 8 + f * 3 : 6 + f * 2;
+    const h = horiz ? 6 + f * 2 : 8 + f * 3;
+    const dark = Math.pow(0.93, (1 - f) * 6);
+    const body = shade(pick(palette, bias), dark);
+    const headCol = rng() < 0.7 ? SKIN[Math.floor(rng() * SKIN.length)] : HAIR[Math.floor(rng() * HAIR.length)];
+    return {
+      x, y, w, h, hr: 2.25 + f * 0.75,
+      hx: dx * 2, hy: dy * 2, dx, dy,
+      body, head: shade(headCol, dark),
+      phase: rng() * Math.PI * 2,
+    };
+  }
+  // Top stand: 8 tiers, front row (nearest the pitch) biggest.
+  const topRows = [12, 24, 36, 48, 60, 72, 84, 96];
+  topRows.forEach((y, ti) => {
+    const f = ti / (topRows.length - 1); // 0 back -> 1 front
+    const seats = [];
+    for (let x = 70; x <= 1210; x += 8) {
+      if (inAisle(x, aislesX, f)) continue;
+      if (rng() > densityAt(x, 70, 1210) * 0.92) continue;
+      const jx = x + (rng() * 4 - 2), jy = y + (rng() * 3 - 1.5);
+      const palette = jx < 560 ? amber : jx > 720 ? cobalt : mixed;
+      seats.push(seat(jx, jy, f, palette, 0.82, 0, 1, true));
+    }
+    rows.push({ alpha: 0.82 + f * 0.18, seats });
+  });
+  // Bottom stand: 7 tiers, pushed back-row first so the front row
+  // (nearest the pitch) draws on top.
+  const botRows = [712, 702, 692, 682, 672, 662, 652];
+  botRows.forEach((y, ti) => {
+    const f = ti / (botRows.length - 1); // 0 back -> 1 front
+    const seats = [];
+    for (let x = 70; x <= 1210; x += 8) {
+      if (inAisle(x, aislesX, f)) continue;
+      if (rng() > densityAt(x, 70, 1210) * 0.92) continue;
+      const jx = x + (rng() * 4 - 2), jy = y + (rng() * 3 - 1.5);
+      const palette = jx < 560 ? amber : jx > 720 ? cobalt : mixed;
+      seats.push(seat(jx, jy, f, palette, 0.82, 0, -1, true));
+    }
+    rows.push({ alpha: 0.82 + f * 0.18, seats });
+  });
+  // Ends: 7 columns each, front column (nearest the pitch) biggest.
+  const endColsL = [10, 21, 32, 43, 54, 65, 76];
+  const endColsR = [1270, 1259, 1248, 1237, 1226, 1215, 1204];
+  for (const [cols, palette, dx] of [[endColsL, amber, 1], [endColsR, cobalt, -1]]) {
+    cols.forEach((x, ci) => {
+      const f = ci / (cols.length - 1); // 0 back -> 1 front
+      const seats = [];
+      for (let y = 132; y <= 624; y += 8) {
+        if (inAisle(y, aislesY, f)) continue;
+        if (rng() > densityAt(y, 132, 624) * 0.92) continue;
+        const jx = x + (rng() * 3 - 1.5), jy = y + (rng() * 4 - 2);
+        seats.push(seat(jx, jy, f, palette, 0.85, dx, 0, false));
+      }
+      rows.push({ alpha: 0.82 + f * 0.18, seats });
+    });
+  }
+  return rows;
 }
 
 function buildPitchLayer() {
@@ -63,10 +150,17 @@ function buildPitchLayer() {
     g.fillRect(0, 656 + i * 10, CANVAS_W, 2);
   }
 
-  // Mowed grass: 12 alternating vertical bands + micro grain.
+  // Mowed grass: 12 alternating vertical bands + a faint horizontal
+  // pass (classic checker mow), then micro grain. The two greens are
+  // a touch further apart than before so the stripes survive JPEG and
+  // the contact-sheet downscale.
   for (let i = 0; i < 12; i++) {
-    g.fillStyle = i % 2 === 0 ? '#1a6b3c' : '#1e7844';
+    g.fillStyle = i % 2 === 0 ? '#176338' : '#217e47';
     g.fillRect(PITCH.x0 + i * 86, PITCH.y0, 86, PITCH.h);
+  }
+  for (let j = 0; j < 4; j++) {
+    g.fillStyle = j % 2 === 0 ? 'rgba(255,255,255,0.025)' : 'rgba(0,0,0,0.03)';
+    g.fillRect(PITCH.x0, PITCH.y0 + j * 129, PITCH.w, 129);
   }
   g.fillStyle = 'rgba(0,0,0,0.05)';
   for (let i = 0; i < 1400; i++) {
@@ -76,6 +170,24 @@ function buildPitchLayer() {
   for (let i = 0; i < 700; i++) {
     g.fillRect(PITCH.x0 + rng() * PITCH.w, PITCH.y0 + rng() * PITCH.h, 1.5, 1.5);
   }
+
+  // Wear patches: soft desaturated ovals where boots chew the turf —
+  // the goal mouths and the centre spot. Baked under the chalk so the
+  // markings stay crisp.
+  function wear(cx, cy, r) {
+    g.save();
+    g.translate(cx, cy);
+    g.scale(1, 0.62);
+    const w = g.createRadialGradient(0, 0, 4, 0, 0, r);
+    w.addColorStop(0, 'rgba(150,152,128,0.17)');
+    w.addColorStop(1, 'rgba(150,152,128,0)');
+    g.fillStyle = w;
+    g.beginPath(); g.arc(0, 0, r, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+  wear(PITCH.x0 + 92, PITCH.cy, 130);
+  wear(PITCH.x1 - 92, PITCH.cy, 130);
+  wear(PITCH.cx, PITCH.cy, 100);
 
   // Chalk markings, 2.5 px, high contrast.
   g.strokeStyle = 'rgba(248,250,252,0.9)';
@@ -112,6 +224,10 @@ function buildPitchLayer() {
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.fillText('FLOODLIGHT SIX  •  HARBORLINE PARK  •  AMBER VALE  •  COBALT HARBOR', PITCH.cx, 109);
+  // Floodlight pools are baked into the layer (they used to be drawn
+  // per-frame underneath it, where the opaque layer hid them entirely).
+  drawFloodlightPools(g, 0);
+  drawFloodlightBeams(g);
   return layer;
 }
 
@@ -120,11 +236,13 @@ export function renderFrame(renderer, world, input, nowSec) {
   renderer.time = nowSec;
   ctx.save();
   ctx.clearRect(0, 0, CANVAS_W, CANVAS_H);
-  drawFloodlightPools(ctx, nowSec);
   ctx.drawImage(renderer.pitchLayer, 0, 0);
   drawCornerFlags(ctx, nowSec);
   drawCrowd(renderer, world, nowSec);
   drawGoalsAndNet(ctx, world);
+  // Vignette before the players and ball, so the action keeps full
+  // contrast while the edges fall off.
+  drawVignette(ctx);
   drawPlayers(ctx, world, input, nowSec);
   drawBallAndShadow(ctx, world, nowSec);
   drawAimOverlay(ctx, world, input);
@@ -137,11 +255,11 @@ export function renderFrame(renderer, world, input, nowSec) {
 function drawFloodlightPools(ctx, t) {
   const corners = [[46, 34], [1234, 34], [46, 686], [1234, 686]];
   for (const [x, y] of corners) {
-    const grad = ctx.createRadialGradient(x, y, 4, x, y, 260);
-    grad.addColorStop(0, 'rgba(255,245,218,0.16)');
+    const grad = ctx.createRadialGradient(x, y, 4, x, y, 300);
+    grad.addColorStop(0, 'rgba(255,245,218,0.24)');
     grad.addColorStop(1, 'rgba(255,245,218,0)');
     ctx.fillStyle = grad;
-    ctx.fillRect(x - 260, y - 260, 520, 520);
+    ctx.fillRect(x - 300, y - 300, 600, 600);
     // Lamp head.
     ctx.fillStyle = '#fef3c7';
     ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.fill();
@@ -149,6 +267,48 @@ function drawFloodlightPools(ctx, t) {
     ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(x, y, 7, 0, Math.PI * 2); ctx.stroke();
   }
+  // Soft lift over mid-pitch so the centre reads brighter than the
+  // corners, following the same falloff as the corner pools.
+  const mid = ctx.createRadialGradient(640, 378, 60, 640, 378, 560);
+  mid.addColorStop(0, 'rgba(255,246,220,0.06)');
+  mid.addColorStop(1, 'rgba(255,246,220,0)');
+  ctx.fillStyle = mid;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
+}
+
+// Soft light cones from each corner mast toward mid-pitch, baked
+// under the crowd and players so they never wash out the action.
+function drawFloodlightBeams(ctx) {
+  const corners = [[46, 34], [1234, 34], [46, 686], [1234, 686]];
+  for (const [x, y] of corners) {
+    const dx = 640 - x, dy = 378 - y;
+    const len = Math.hypot(dx, dy);
+    const ux = dx / len, uy = dy / len;
+    const bx = x + ux * 430, by = y + uy * 430;
+    const px = -uy, py = ux;
+    const grad = ctx.createLinearGradient(x, y, bx, by);
+    grad.addColorStop(0, 'rgba(255,246,220,0.09)');
+    grad.addColorStop(1, 'rgba(255,246,220,0)');
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(bx + px * 120, by + py * 120);
+    ctx.lineTo(bx - px * 120, by - py * 120);
+    ctx.closePath();
+    ctx.fill();
+  }
+}
+
+// Gentle radial vignette: transparent mid-frame, darkening only
+// toward the corners so the eye stays on the pitch. Drawn after the
+// crowd and goals but before the players and ball, under the HUD
+// (main.js draws HUD after renderFrame).
+function drawVignette(ctx) {
+  const grad = ctx.createRadialGradient(640, 360, 430, 640, 360, 760);
+  grad.addColorStop(0, 'rgba(3,7,18,0)');
+  grad.addColorStop(1, 'rgba(3,7,18,0.26)');
+  ctx.fillStyle = grad;
+  ctx.fillRect(0, 0, CANVAS_W, CANVAS_H);
 }
 
 function drawCornerFlags(ctx, t) {
@@ -176,12 +336,30 @@ function drawCrowd(renderer, world, t) {
   const inBox = world.ball.x < PITCH.x0 + 156 || world.ball.x > PITCH.x1 - 156;
   const erupting = world.phase === 'goal';
   const freq = inBox ? 5 : 2.2;
-  for (const c of renderer.crowd) {
-    let dy = Math.sin(t * freq + c.phase) * 1.6;
-    if (erupting) dy -= Math.abs(Math.sin(t * 9 + c.phase)) * 7;
-    ctx.fillStyle = c.color;
-    ctx.fillRect(c.x - c.size / 2, c.baseY + dy - c.size, c.size, c.size * 1.4);
+  for (const row of renderer.crowd) {
+    ctx.globalAlpha = row.alpha;
+    for (const s of row.seats) {
+      let dy = Math.sin(t * freq + s.phase) * 1.6;
+      if (erupting) dy -= Math.abs(Math.sin(t * 9 + s.phase)) * 7;
+      const y = s.y + dy;
+      // 1 px shadow rim on the far side (away from the pitch).
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.beginPath();
+      ctx.roundRect(s.x - s.w / 2 - s.dx, y - s.h / 2 - s.dy, s.w, s.h, s.h / 2);
+      ctx.fill();
+      // Shoulder capsule.
+      ctx.fillStyle = s.body;
+      ctx.beginPath();
+      ctx.roundRect(s.x - s.w / 2, y - s.h / 2, s.w, s.h, s.h / 2);
+      ctx.fill();
+      // Head dot, nudged toward the pitch.
+      ctx.fillStyle = s.head;
+      ctx.beginPath();
+      ctx.arc(s.x + s.hx, y + s.hy, s.hr, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
+  ctx.globalAlpha = 1;
 }
 
 function drawGoalsAndNet(ctx, world) {

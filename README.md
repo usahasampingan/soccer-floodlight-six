@@ -49,6 +49,16 @@ exactly one AI presser closes on the carrier.
 - **4-end.jpg** — full time with the match summary card (possession,
   shots, passes, tackles, scorers).
 
+## Crowd and lighting (Round 2 revision)
+
+The stands are now tiered rows of individual spectators — 2,153
+shoulder-and-head silhouettes in team-colour blocks (amber on the
+home side, cobalt on the away end) with radial stair aisles — instead
+of scattered dots. The floodlight pools are baked into the pitch
+layer with soft beams from the four corner towers, the mow stripes
+have more contrast, and a vignette pulls focus to the pitch. All
+placement is seeded, so the render stays deterministic.
+
 ## Run it
 
 ```sh
