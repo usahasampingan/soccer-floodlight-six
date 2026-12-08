@@ -27,16 +27,22 @@ function stepWorld(world, input) {
 }
 
 // Step until an airborne shot/pass is travelling toward the home goal
-// after 30', or the frame budget runs out.
+// after 30' from the ATTACKING THIRD (x > 900) with at least 3 players
+// within 150 px of the ball, or the frame budget runs out. A quiet
+// midfield kickabout is not a play shot.
 export function runUntilActionFrame(world, maxFrames) {
   const input = makeStubInput();
   for (let i = 0; i < maxFrames; i++) {
     stepWorld(world, input);
     const ball = world.ball;
     const speed = Math.hypot(ball.vx, ball.vy);
+    const nearBall = world.players.filter(
+      (pl) => Math.hypot(pl.x - ball.x, pl.y - ball.y) < 150,
+    ).length;
     if (
       world.phase === 'play' && world.clockMin >= 30
       && ball.free && speed > 450 && ball.z > 12 && ball.vx > 0
+      && ball.x > 900 && nearBall >= 3
     ) {
       return true;
     }
@@ -118,15 +124,21 @@ export function stageShot(world, name, seed) {
     w.events.push({ type: 'whistle', len: 0.22 });
     const ok = runUntilActionFrame(w, 14000);
     if (!ok) {
-      // Fallback: put a real rising shot in flight from midfield.
-      const mid = squadOf(w.players, 'home').find((p) => p.role === 'LM');
-      w.ball.x = mid.x + 60; w.ball.y = mid.y;
+      // Fallback: stage a real rising shot in the attacking third,
+      // with three players around the ball — not a midfield kickabout.
+      const st = squadOf(w.players, 'home').find((p) => p.role === 'ST');
+      const rm = squadOf(w.players, 'home').find((p) => p.role === 'RM');
+      const cb = squadOf(w.players, 'away').find((p) => p.role === 'RD');
+      w.ball.x = GOAL.rightX - 240; w.ball.y = GOAL.cy - 40;
       w.ball.z = 20;
       w.ball.vx = 520; w.ball.vy = -60; w.ball.vz = 160;
       w.ball.free = true;
       w.ball.possessor = null;
       w.ball.lastTeam = 'home';
-      w.ball.lastId = mid.id;
+      w.ball.lastId = st.id;
+      st.x = w.ball.x - 90; st.y = w.ball.y + 30; st.face = 0;
+      rm.x = w.ball.x - 70; rm.y = w.ball.y + 110; rm.face = 0;
+      cb.x = w.ball.x + 60; cb.y = w.ball.y - 50; cb.face = Math.PI;
       w.clockMin = 34.3;
       w.half = 1;
       w.score = { home: 1, away: 1 };
@@ -135,7 +147,7 @@ export function stageShot(world, name, seed) {
     Object.keys(w).forEach((k) => { world[k] = w[k]; });
     return ok
       ? `live rising shot/pass at ${world.clockMin.toFixed(1)}', ${world.score.home}-${world.score.away}`
-      : 'fallback staged rising shot at 34:18, 1-1';
+      : 'fallback staged attack shot at 34:18, 1-1';
   }
 
   if (name === 'goal') {

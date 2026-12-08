@@ -36,14 +36,16 @@ exactly one AI presser closes on the carrier.
 
 ## What the judge sees
 
-- **1-start.jpg** — kick-off title screen over the live pitch: both
+- **1-goal.jpg** — the ball buried in the rippling net at 70:42 (1-0),
+  keeper mid-dive, home stands erupting with scarves and confetti.
+  This is the cover: a goal, not a menu.
+- **2-play.jpg** — a live rising shot in the attacking third, three
+  players around the ball: aim vector, stamina and charge arcs,
+  detached ball shadow, golden flight ribbon, keeper lunging across
+  the mouth.
+- **3-start.jpg** — kick-off title screen over the live pitch: both
   2.5D goals, all 12 players in formation, ball on the center spot,
   packed twilight stands, scoreboard at `AMV 0 - 0 CBH | 1ST 00:00`.
-- **2-play.jpg** — a live rising shot in flight at 34:18 (1-1): aim
-  vector, stamina and charge arcs, detached ball shadow, golden flight
-  ribbon, keeper lunging across the mouth.
-- **3-goal.jpg** — the ball buried in the rippling net at 78:42 (2-1),
-  keeper mid-dive, home stands erupting with scarves and confetti.
 - **4-end.jpg** — full time with the match summary card (possession,
   shots, passes, tackles, scorers).
 

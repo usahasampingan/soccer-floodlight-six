@@ -250,7 +250,7 @@ function drawOnePlayer(ctx, world, p, t) {
   // Ground shadow.
   ctx.fillStyle = 'rgba(0,0,0,0.30)';
   ctx.beginPath();
-  ctx.ellipse(p.x, p.y + 13, 15, 5, 0, 0, Math.PI * 2);
+  ctx.ellipse(p.x, p.y + 13, 18, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   // Striding boots, oscillating with the stride phase.
   const strideSwing = Math.sin(p.stride) * 5;
@@ -259,7 +259,7 @@ function drawOnePlayer(ctx, world, p, t) {
   ctx.fillStyle = '#111827';
   for (const s of [-1, 1]) {
     ctx.beginPath();
-    ctx.ellipse(p.x + px * 5 * s + bx * strideSwing * s, p.y + 11 + py * 5 * s, 3.5, 2.2, p.face, 0, Math.PI * 2);
+    ctx.ellipse(p.x + px * 6 * s + bx * strideSwing * s, p.y + 13 + py * 6 * s, 4, 2.5, p.face, 0, Math.PI * 2);
     ctx.fill();
   }
   // Torso capsule, rotated to facing; diving keepers stretch sideways.
@@ -272,7 +272,7 @@ function drawOnePlayer(ctx, world, p, t) {
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 1.5;
   ctx.beginPath();
-  ctx.ellipse(0, 0, 13, 10, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 0, 17, 13, 0, 0, Math.PI * 2);
   ctx.fill();
   ctx.stroke();
   // Trim: espresso shoulder band for Amber, white sash for Cobalt.
@@ -286,7 +286,7 @@ function drawOnePlayer(ctx, world, p, t) {
   ctx.fillStyle = team.number;
   ctx.strokeStyle = team.numberStroke;
   ctx.lineWidth = 2.5;
-  ctx.font = 'bold 11px system-ui, sans-serif';
+  ctx.font = 'bold 13px system-ui, sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   ctx.strokeText(String(p.num), 0, 0.5);
@@ -295,18 +295,18 @@ function drawOnePlayer(ctx, world, p, t) {
   // Head, offset slightly forward; GK gloves reach forward.
   ctx.fillStyle = '#f5d0a9';
   ctx.beginPath();
-  ctx.arc(p.x + bx * 11, p.y - 4 + by * 11, 5.5, 0, Math.PI * 2);
+  ctx.arc(p.x + bx * 13, p.y - 4 + by * 13, 6.5, 0, Math.PI * 2);
   ctx.fill();
   ctx.strokeStyle = '#0f172a';
   ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.arc(p.x + bx * 11, p.y - 4 + by * 11, 5.5, 0, Math.PI * 2);
+  ctx.arc(p.x + bx * 13, p.y - 4 + by * 13, 6.5, 0, Math.PI * 2);
   ctx.stroke();
   if (isGk) {
     ctx.fillStyle = team.gkGloves;
     for (const s of [-1, 1]) {
       ctx.beginPath();
-      ctx.arc(p.x + bx * 18 + px * 6 * s, p.y + by * 18 + py * 6 * s, 3.5, 0, Math.PI * 2);
+      ctx.arc(p.x + bx * 20 + px * 7 * s, p.y + by * 20 + py * 7 * s, 4, 0, Math.PI * 2);
       ctx.fill();
     }
   }
@@ -316,9 +316,9 @@ function drawControlRing(ctx, world, p, input, t) {
   // Glowing ground ring + forward chevron.
   ctx.strokeStyle = 'rgba(255,255,255,0.95)';
   ctx.lineWidth = 2.5;
-  ctx.beginPath(); ctx.ellipse(p.x, p.y + 13, 20, 8, 0, 0, Math.PI * 2); ctx.stroke();
+  ctx.beginPath(); ctx.ellipse(p.x, p.y + 13, 23, 9, 0, 0, Math.PI * 2); ctx.stroke();
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
-  const cx = p.x + Math.cos(p.face) * 26, cy = p.y + Math.sin(p.face) * 26;
+  const cx = p.x + Math.cos(p.face) * 29, cy = p.y + Math.sin(p.face) * 29;
   ctx.beginPath();
   ctx.moveTo(cx + Math.cos(p.face) * 7, cy + Math.sin(p.face) * 7);
   ctx.lineTo(cx + Math.cos(p.face + 2.6) * 7, cy + Math.sin(p.face + 2.6) * 7);
@@ -331,7 +331,7 @@ function drawControlRing(ctx, world, p, input, t) {
   ctx.strokeStyle = col;
   ctx.lineWidth = 3.5;
   ctx.beginPath();
-  ctx.arc(p.x, p.y + 13, 24, Math.PI * 0.15, Math.PI * 0.15 + Math.PI * 1.7 * frac);
+  ctx.arc(p.x, p.y + 13, 27, Math.PI * 0.15, Math.PI * 0.15 + Math.PI * 1.7 * frac);
   ctx.stroke();
   // Charge arc: white -> amber -> crimson in the overcharge zone.
   const charge = Math.max(input.pass.held ? input.pass.t / 0.45 : 0,
@@ -342,7 +342,7 @@ function drawControlRing(ctx, world, p, input, t) {
     ctx.strokeStyle = cc;
     ctx.lineWidth = 4;
     ctx.beginPath();
-    ctx.arc(p.x, p.y + 13, 29, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
+    ctx.arc(p.x, p.y + 13, 32, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * charge);
     ctx.stroke();
   }
 }
@@ -353,13 +353,13 @@ function drawBallAndShadow(ctx, world, t) {
   // Detached ground shadow + landing ring when lofted.
   ctx.fillStyle = 'rgba(0,0,0,0.35)';
   ctx.beginPath();
-  ctx.ellipse(ball.x + z * 0.35, ball.y + z * 0.55, 8, 3.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(ball.x + z * 0.35, ball.y + z * 0.55, 10, 4.5, 0, 0, Math.PI * 2);
   ctx.fill();
   if (z > 18) {
     ctx.strokeStyle = 'rgba(255,255,255,0.35)';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.ellipse(ball.x + z * 0.35, ball.y + z * 0.55, 10 + z * 0.1, 4 + z * 0.04, 0, 0, Math.PI * 2);
+    ctx.ellipse(ball.x + z * 0.35, ball.y + z * 0.55, 12 + z * 0.12, 5 + z * 0.05, 0, 0, Math.PI * 2);
     ctx.stroke();
   }
   // Speed ribbon across the last 14 samples.
@@ -370,7 +370,7 @@ function drawBallAndShadow(ctx, world, t) {
       const a = ball.trail[i - 1], b = ball.trail[i];
       const f = i / ball.trail.length;
       ctx.strokeStyle = hot ? `rgba(251,191,36,${0.15 + f * 0.6})` : `rgba(165,243,252,${0.10 + f * 0.45})`;
-      ctx.lineWidth = 1 + f * 4;
+      ctx.lineWidth = 1.5 + f * 6;
       ctx.beginPath();
       ctx.moveTo(a.x, a.y - a.z * 0.8);
       ctx.lineTo(b.x, b.y - b.z * 0.8);
@@ -379,7 +379,7 @@ function drawBallAndShadow(ctx, world, t) {
   }
   // Ivory sphere, radius grows as it rises toward the camera.
   const drawY = ball.y - z * 0.8;
-  const r = 7.5 * (1 + z / 110);
+  const r = 11 * (1 + z / 110);
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = '#1f2937';
   ctx.lineWidth = 1.5;
